@@ -1,0 +1,6 @@
+# Output reports
+output/*.json
+output/*.html
+
+# PowerShell artifacts
+*.log

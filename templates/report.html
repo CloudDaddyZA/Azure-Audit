@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Azure Audit Report - WAF &amp; CAF Assessment</title>
+    <style>
+        :root {
+            --critical: #dc2626;
+            --high: #ea580c;
+            --medium: #d97706;
+            --low: #2563eb;
+            --pass: #16a34a;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 2rem;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        header {
+            background: linear-gradient(135deg, #0078d4, #005a9e);
+            color: white;
+            padding: 2rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+        }
+        header h1 { font-size: 1.75rem; margin-bottom: 0.5rem; }
+        header .meta { opacity: 0.9; font-size: 0.875rem; }
+        header .meta span { margin-right: 2rem; }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .summary-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+        }
+        .summary-card .value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0078d4;
+        }
+        .summary-card .label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+        }
+
+        .scores-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 768px) { .scores-section { grid-template-columns: 1fr; } }
+
+        .score-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+        }
+        .score-panel h2 {
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border);
+        }
+        .score-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+        .score-item .name { flex: 1; font-weight: 500; }
+        .score-bar {
+            flex: 2;
+            height: 24px;
+            background: #f1f5f9;
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 0 1rem;
+        }
+        .score-bar .fill {
+            height: 100%;
+            border-radius: 12px;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .score-value { font-weight: 700; min-width: 40px; text-align: right; }
+
+        .section {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .section h3 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            color: #0078d4;
+        }
+        .no-findings {
+            color: var(--pass);
+            font-weight: 500;
+            padding: 1rem;
+            background: #f0fdf4;
+            border-radius: 6px;
+        }
+
+        .findings-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+        }
+        .findings-table thead {
+            background: #f8fafc;
+        }
+        .findings-table th {
+            padding: 0.75rem;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid var(--border);
+        }
+        .findings-table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+        .findings-table tr:hover { background: #f8fafc; }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .badge-critical { background: #fef2f2; color: var(--critical); border: 1px solid var(--critical); }
+        .badge-high { background: #fff7ed; color: var(--high); border: 1px solid var(--high); }
+        .badge-medium { background: #fffbeb; color: var(--medium); border: 1px solid var(--medium); }
+        .badge-low { background: #eff6ff; color: var(--low); border: 1px solid var(--low); }
+
+        .findings-table a {
+            color: #0078d4;
+            text-decoration: none;
+            font-size: 0.8rem;
+        }
+        .findings-table a:hover { text-decoration: underline; }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Azure Audit Report</h1>
+            <p style="font-size: 1rem; margin-bottom: 0.5rem;">Well-Architected Framework &amp; Cloud Adoption Framework Assessment</p>
+            <div class="meta">
+                <span>Generated: {{GENERATED_AT}}</span>
+                <span>Tenant: {{TENANT_ID}}</span>
+                <span>Scope: {{SCOPE}}</span>
+            </div>
+        </header>
+
+        <div class="summary-grid">
+            <div class="summary-card">
+                <div class="value">{{SUBSCRIPTION_COUNT}}</div>
+                <div class="label">Subscriptions Scanned</div>
+            </div>
+            <div class="summary-card">
+                <div class="value">{{TOTAL_RESOURCES}}</div>
+                <div class="label">Total Resources</div>
+            </div>
+            <div class="summary-card">
+                <div class="value">{{WAF_FINDINGS_COUNT}}</div>
+                <div class="label">WAF Findings</div>
+            </div>
+            <div class="summary-card">
+                <div class="value">{{CAF_FINDINGS_COUNT}}</div>
+                <div class="label">CAF Findings</div>
+            </div>
+        </div>
+
+        <div class="scores-section">
+            <div class="score-panel">
+                <h2>WAF Pillar Scores</h2>
+                <div id="waf-scores"></div>
+            </div>
+            <div class="score-panel">
+                <h2>CAF Discipline Scores</h2>
+                <div id="caf-scores"></div>
+            </div>
+        </div>
+
+        <h2 style="margin-bottom: 1rem; font-size: 1.5rem;">WAF Assessment Findings</h2>
+        {{WAF_FINDINGS_HTML}}
+
+        <h2 style="margin: 2rem 0 1rem; font-size: 1.5rem;">CAF Assessment Findings</h2>
+        {{CAF_FINDINGS_HTML}}
+
+        <footer>
+            <p>Azure Audit Tool - WAF &amp; CAF Assessment | Generated automatically</p>
+        </footer>
+    </div>
+
+    <script>
+        function renderScores(containerId, scoresJson) {
+            const container = document.getElementById(containerId);
+            const scores = JSON.parse(scoresJson || '{}');
+            let html = '';
+            for (const [name, score] of Object.entries(scores)) {
+                const color = score >= 80 ? '#16a34a' : score >= 60 ? '#d97706' : '#dc2626';
+                html += `
+                    <div class="score-item">
+                        <span class="name">${name}</span>
+                        <div class="score-bar">
+                            <div class="fill" style="width: ${score}%; background: ${color};">${score}%</div>
+                        </div>
+                        <span class="score-value" style="color: ${color}">${score}</span>
+                    </div>
+                `;
+            }
+            container.innerHTML = html || '<p style="color: #64748b;">No assessment data</p>';
+        }
+
+        renderScores('waf-scores', '{{WAF_SCORES_JSON}}');
+        renderScores('caf-scores', '{{CAF_SCORES_JSON}}');
+    </script>
+</body>
+</html>
